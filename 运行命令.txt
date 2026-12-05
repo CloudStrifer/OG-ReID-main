@@ -1,0 +1,18 @@
+
+
+如果iPanda中49那个目录仍然存在乱码的话，用这个办法:
+第一步：在 Ubuntu 服务器终端执行，创建目录。mkdir -p /home/haichao/ouyang/OG-ReID/data/数据集核查
+第二步：把你电脑上的 JSON 文件上传到这个目录。
+本地位置在 D:\Code\OG-ReID-main\logs\ipanda_filename_audit\iPanda50文件名对应.json
+
+上传后，服务器上的完整文件路径应为：/home/haichao/ouyang/OG-ReID/data/数据集核查/iPanda50文件名对应.json
+
+cd /home/haichao/ouyang/OG-ReID
+python prepare_data.py --config configs/data/source9.json --data-root /home/haichao/ouyang/OG-ReID/data --output /home/haichao/ouyang/OG-ReID/manifests/source9 --smoke
+
+然后正常训练，就这样即可: 
+cd /home/haichao/ouyang/OG-ReID
+CUDA_VISIBLE_DEVICES=0 python -u train_baseline.py --config configs/ablations/full_fmeg.json --manifests manifests/source9 --data-root data --pretrained pretrain_model/ViT-B-16.pt --device cuda --epochs 60 --evaluate --output logs/source9_full
+
+
+

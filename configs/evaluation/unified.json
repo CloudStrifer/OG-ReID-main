@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "include_cross_modal": true,
+  "batch_size": 64,
+  "num_workers": 0,
+  "chunk_size": 128,
+  "max_rank": 50,
+  "tasks": [],
+  "datasets": [],
+  "protocol_overrides": {}
+}

@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "seed": 1234,
+  "data_root": "../../data",
+  "datasets": [
+    {"name": "rgbnt201", "reader": "rgbnt201", "root": "RGBNT201", "role": "source", "options": {"train_directory": "train_171"}},
+    {"name": "rgbnt100", "reader": "rgbnt100", "root": "RGBNT100", "role": "source", "options": {"image_source": "original"}},
+    {"name": "msvr310", "reader": "msvr310", "root": "MSVR310", "role": "source"},
+    {"name": "veri", "reader": "veri", "root": "VeRi", "role": "source"},
+    {"name": "ipanda50", "reader": "ipanda50", "root": "iPanda50", "role": "source", "options": {"split_index": 0}},
+    {"name": "atrw", "reader": "atrw", "root": "atrw", "role": "source"},
+    {"name": "boat", "reader": "boat", "root": "boat", "role": "source", "options": {"train_fraction": 0.8, "seed": 1234, "test_version": "00"}},
+    {"name": "seaturtleid2022", "reader": "seaturtleid2022", "root": "SeaTurtleID2022", "role": "source", "options": {"split_column": "split_closed", "input_mode": "full"}},
+    {"name": "whu_mars", "reader": "whu_mars", "root": "WHU-MARS", "role": "source", "options": {"splits": ["train", "query", "gallery"], "query_directory": "query"}}
+  ]
+}

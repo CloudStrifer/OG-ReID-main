@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "include_cross_modal": true,
+  "batch_size": 64,
+  "num_workers": 0,
+  "chunk_size": 128,
+  "max_rank": 50,
+  "tasks": [],
+  "datasets": [
+    "rgbnt201"
+  ],
+  "protocol_overrides": {
+    "rgbnt201/RGB_to_RGB": {"filter": "self", "protocol_name": "rgbnt201/RGB_to_RGB:ablation_self"},
+    "rgbnt201/NIR_to_NIR": {"filter": "self", "protocol_name": "rgbnt201/NIR_to_NIR:ablation_self"},
+    "rgbnt201/TIR_to_TIR": {"filter": "self", "protocol_name": "rgbnt201/TIR_to_TIR:ablation_self"},
+    "rgbnt201/RGB_to_NIR": {"filter": "self", "protocol_name": "rgbnt201/RGB_to_NIR:ablation_self"},
+    "rgbnt201/RGB_to_TIR": {"filter": "self", "protocol_name": "rgbnt201/RGB_to_TIR:ablation_self"},
+    "rgbnt201/NIR_to_RGB": {"filter": "self", "protocol_name": "rgbnt201/NIR_to_RGB:ablation_self"},
+    "rgbnt201/NIR_to_TIR": {"filter": "self", "protocol_name": "rgbnt201/NIR_to_TIR:ablation_self"},
+    "rgbnt201/TIR_to_RGB": {"filter": "self", "protocol_name": "rgbnt201/TIR_to_RGB:ablation_self"},
+    "rgbnt201/TIR_to_NIR": {"filter": "self", "protocol_name": "rgbnt201/TIR_to_NIR:ablation_self"}
+  }
+}

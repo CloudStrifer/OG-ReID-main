@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "seed": 1234,
+  "data_root": "../../data",
+  "datasets": [
+    {"name": "msmt17", "reader": "msmt17", "root": "MSMT17_V2", "role": "external"}
+  ]
+}

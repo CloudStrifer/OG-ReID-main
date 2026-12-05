@@ -1,0 +1,87 @@
+{
+  "version": 1,
+  "experiments": [
+    {
+      "id": "global",
+      "config": "ablations/global.json",
+      "status": "ready",
+      "comparison_group": "main_clip",
+      "pretraining": "clip",
+      "description": "Global CLS baseline",
+      "pending_reasons": []
+    },
+    {
+      "id": "parts",
+      "config": "ablations/parts.json",
+      "status": "ready",
+      "comparison_group": "main_clip",
+      "pretraining": "clip",
+      "description": "Local queries and fusion; uniform reliability and no Cue",
+      "pending_reasons": []
+    },
+    {
+      "id": "idpel",
+      "config": "ablations/idpel.json",
+      "status": "ready",
+      "comparison_group": "main_clip",
+      "pretraining": "clip",
+      "description": "Identity-supervised local reliability",
+      "pending_reasons": []
+    },
+    {
+      "id": "idpel_cmsem",
+      "config": "ablations/idpel_cmsem.json",
+      "status": "ready",
+      "comparison_group": "main_clip",
+      "pretraining": "clip",
+      "description": "IDPEL with structured evidence memory",
+      "pending_reasons": []
+    },
+    {
+      "id": "factor_holdout_no_inner",
+      "config": "ablations/factor_holdout_no_inner.json",
+      "status": "ready",
+      "comparison_group": "main_clip",
+      "pretraining": "clip",
+      "description": "Same factor episodes and heldout objective without temporary adaptation",
+      "pending_reasons": []
+    },
+    {
+      "id": "full_fmeg",
+      "config": "ablations/full_fmeg.json",
+      "status": "ready",
+      "comparison_group": "main_clip",
+      "pretraining": "clip",
+      "description": "Full first-order factor-held-out meta learning",
+      "pending_reasons": []
+    },
+    {
+      "id": "imagenet_global",
+      "config": "ablations/imagenet_global.json",
+      "status": "pending",
+      "comparison_group": "backbone_pretraining_variants",
+      "pretraining": "imagenet",
+      "description": "ImageNet torchvision ViT_B_16 IMAGENET1K_V1 backbone/pretraining variant; compatible checkpoint is pending",
+      "pending_reasons": [
+        "The verified torchvision ViT_B_16 IMAGENET1K_V1 local checkpoint is not available."
+      ]
+    },
+    {
+      "id": "imagenet_full_fmeg",
+      "config": "ablations/imagenet_full_fmeg.json",
+      "status": "pending",
+      "comparison_group": "backbone_pretraining_variants",
+      "pretraining": "imagenet",
+      "description": "ImageNet torchvision ViT_B_16 IMAGENET1K_V1 backbone/pretraining variant; compatible checkpoint is pending",
+      "pending_reasons": [
+        "The verified torchvision ViT_B_16 IMAGENET1K_V1 local checkpoint is not available."
+      ]
+    }
+  ],
+  "notes": [
+    "The six main CLIP configurations share source manifests, seed, image geometry, optimizer settings, batch 32/K4, FP32 and 60 planned epochs.",
+    "Ordinary and factor samplers have different identity/factor distributions; equal scheduled row counts do not establish equal unique observation coverage or equal compute.",
+    "The full_fmeg and factor_holdout_no_inner pair differs only in inner adaptation and output directory; their episode sequence is identical for a fixed manifest, epoch and step.",
+    "ImageNet entries remain pending only for their verified local weights. Differences in GELU/LayerNorm/patch stem mean these are backbone/pretraining variants, not a pure causal test of pretraining alone."
+  ]
+}

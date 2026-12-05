@@ -1,0 +1,97 @@
+--- a/train_baseline.py
++++ b/train_baseline.py
+@@ -291,6 +291,8 @@
+                     factors=["category", "modality", "domain"], adaptation_scope="local_score_fusion")
+     options = {**defaults, **config.get("fmeg", {})}
+     original = copy.deepcopy(options)
++    if getattr(args, "rgbnt201_cross_camera", None) is not None:
++        options["rgbnt201_cross_camera"] = args.rgbnt201_cross_camera
+     if args.fmeg is not None:
+         options["enabled"] = args.fmeg
+     for key in ("inner_loop", "inner_lr", "meta_weight"):
+@@ -304,6 +306,10 @@
+         raise ValueError("FMEG settings cannot change on resume; start a new run for this ablation")
+     if not isinstance(options["enabled"], bool) or not isinstance(options["inner_loop"], bool):
+         raise ValueError("FMEG enabled/inner_loop must be boolean")
++    if not isinstance(options.get("rgbnt201_cross_camera", False), bool):
++        raise ValueError("rgbnt201_cross_camera must be boolean")
++    if options.get("rgbnt201_cross_camera") and not options["enabled"]:
++        raise ValueError("RGBNT201 cross-camera episode sampling requires FMEG")
+     if options["enabled"]:
+         if not config.get("idpel", {}).get("enabled"):
+             raise ValueError("FMEG requires the IDPEL local branch")
+@@ -331,14 +337,20 @@
+ 
+ def make_episode_loader(dataset, config, max_steps=None, *, rank=0, world_size=1):
+     from datasets.unified.episodes import EpisodeLoader, FactorHeldOutEpisodeSampler
++    prefer_camera = config["fmeg"].get("rgbnt201_cross_camera", False)
+     sampler = FactorHeldOutEpisodeSampler(dataset.records,
+         batch_size=config["train"]["batch_size"], num_instances=config["train"]["num_instances"],
+-        seed=config["seed"], batches_per_epoch=max_steps, factors=config["fmeg"]["factors"])
++        seed=config["seed"], batches_per_epoch=max_steps, factors=config["fmeg"]["factors"],
++        rgbnt201_cross_camera=prefer_camera)
+     digest = hashlib.sha256()
+     for record in dataset.records:
+         digest.update((json.dumps([record.dataset, record.category, record.raw_pid, record.modality,
+             record.path, record.sample_id, record.source_image_id, record.group_id, record.bbox],
+             ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
++        if prefer_camera and record.dataset == "rgbnt201":
++            digest.update(json.dumps(record.camera_id).encode("utf-8") + b"\n")
++    if prefer_camera:
++        digest.update(b"rgbnt201_cross_camera_v1\n")
+     digest.update(json.dumps(dict(seed=config["seed"], batch_size=config["train"]["batch_size"],
+         num_instances=config["train"]["num_instances"], factors=config["fmeg"]["factors"],
+         candidates=sampler.available_candidates), sort_keys=True).encode("utf-8"))
+@@ -521,6 +533,8 @@
+     parser.add_argument("--memory-warmup-epochs", type=int,
+                         help="Delay both memory collection and losses; 0 exercises them in a local check")
+     parser.add_argument("--fmeg", action=argparse.BooleanOptionalAction, default=None)
++    parser.add_argument("--rgbnt201-cross-camera", action="store_true", default=None,
++                        help="Balance available cameras when drawing each RGBNT201 identity in FMEG episodes")
+     parser.add_argument("--inner-loop", action=argparse.BooleanOptionalAction, default=None)
+     parser.add_argument("--inner-lr", type=float)
+     parser.add_argument("--meta-weight", type=float)
+--- a/datasets/unified/episodes.py
++++ b/datasets/unified/episodes.py
+@@ -77,8 +77,10 @@
+         seed: int = 1234,
+         batches_per_epoch: int | None = None,
+         factors: Sequence[str] = _FACTORS,
++        rgbnt201_cross_camera: bool = False,
+     ) -> None:
+         self.records = list(records)
++        self.rgbnt201_cross_camera = rgbnt201_cross_camera
+         self.batch_size = _positive_integer(batch_size, "batch_size")
+         self.num_instances = _positive_integer(num_instances, "num_instances")
+         if self.num_instances < 2:
+@@ -157,6 +159,7 @@
+                                      for candidate in self._candidates[factor]]
+         self.summary = {
+             "requested_factors": list(self.factors), "available_factors": list(self.available_factors),
++            "rgbnt201_cross_camera": rgbnt201_cross_camera,
+             "candidate_counts": {factor: len(candidates) for factor, candidates in self._candidates.items()},
+             "skipped_factors": {factor: "No feasible source-only candidate with enough identities/observations"
+                                 for factor in self.factors if not self._candidates[factor]},
+@@ -196,17 +199,22 @@
+         all_observations = sorted(observations)
+         available = list(all_observations)
+         used_groups, used_modalities, selected = set(), set(), []
++        prefer_camera = self.rgbnt201_cross_camera and self.records[indices[0]].dataset == "rgbnt201"
++        camera_counts = defaultdict(int)
+         for _ in range(self.num_instances):
+             if not available:
+                 available = list(all_observations)
+             rng.shuffle(available)
+             observation = max(available, key=lambda value: (
++                -camera_counts[self.records[observations[value][0]].camera_id] if prefer_camera else 0,
+                 _capture(self.records[observations[value][0]]) not in used_groups,
+                 self.records[observations[value][0]].modality not in used_modalities,
+             ))
+             available.remove(observation)
+             index = rng.choice(observations[observation])
+             selected.append(index)
++            if prefer_camera:
++                camera_counts[self.records[index].camera_id] += 1
+             used_groups.add(_capture(self.records[index]))
+             used_modalities.add(self.records[index].modality)
+         return selected

@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "seed": 1234,
+  "manifests": "../../manifests/step1",
+  "data_root": null,
+  "output": "../../logs/ablations/factor_holdout_no_inner",
+  "model": {
+    "name": "clip_vit_b16",
+    "pretrained": "../../pretrain_model/ViT-B-16.pt",
+    "freeze_backbone": false
+  },
+  "input": {
+    "image_size": [
+      224,
+      224
+    ],
+    "resize_mode": "resize",
+    "normalization": "clip"
+  },
+  "train": {
+    "epochs": 60,
+    "batch_size": 32,
+    "num_instances": 4,
+    "num_workers": 0,
+    "optimizer": "adamw",
+    "backbone_lr": 1e-05,
+    "head_lr": 0.0003,
+    "part_lr": 0.0003,
+    "weight_decay": 0.0005,
+    "warmup_epochs": 5,
+    "id_weight": 1.0,
+    "triplet_weight": 1.0,
+    "triplet_margin": 0.3,
+    "grad_clip": 5.0,
+    "amp": false,
+    "cpu_threads": 4,
+    "cpu_mkldnn": false
+  },
+  "idpel": {
+    "enabled": true,
+    "num_heads": 8,
+    "reliability_enabled": true,
+    "region_bias_strength": 2.0,
+    "weight_temperature": 1.0,
+    "matching_temperature": 0.1,
+    "target_temperature": 0.1,
+    "cue_weight": 1.0,
+    "cue_warmup_epochs": 5
+  },
+  "cmsem": {
+    "enabled": true,
+    "momentum": 0.9,
+    "memory_weight": 1.0,
+    "memory_warmup_epochs": 5,
+    "hard_negatives": 4,
+    "cross_category_negatives": 2,
+    "memory_temperature": 0.07
+  },
+  "fmeg": {
+    "enabled": true,
+    "inner_loop": false,
+    "inner_lr": 0.001,
+    "meta_weight": 1.0,
+    "heldout_cue_weight": 1.0,
+    "warmup_epochs": 5,
+    "factors": [
+      "category",
+      "modality",
+      "domain"
+    ],
+    "adaptation_scope": "local_score_fusion"
+  },
+  "eval": {
+    "chunk_size": 128,
+    "max_rank": 50,
+    "tasks": []
+  }
+}

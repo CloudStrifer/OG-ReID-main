@@ -1,0 +1,3 @@
+-r requirements-data.txt
+# torch.amp.GradScaler unified API; choose the proper CPU/CUDA wheel for the host.
+torch>=2.3

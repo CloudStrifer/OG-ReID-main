@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "seed": 1234,
+  "manifests": "../../manifests/step1",
+  "data_root": null,
+  "output": "../../logs/clip_idpel",
+  "model": {
+    "name": "clip_vit_b16",
+    "pretrained": "../../pretrain_model/ViT-B-16.pt",
+    "freeze_backbone": false
+  },
+  "idpel": {
+    "enabled": true,
+    "num_heads": 8,
+    "reliability_enabled": true,
+    "region_bias_strength": 2.0,
+    "weight_temperature": 1.0,
+    "matching_temperature": 0.1,
+    "target_temperature": 0.1,
+    "cue_weight": 1.0,
+    "cue_warmup_epochs": 5
+  },
+  "input": {"image_size": [224, 224], "resize_mode": "resize"},
+  "train": {
+    "epochs": 60,
+    "batch_size": 64,
+    "num_instances": 4,
+    "num_workers": 4,
+    "optimizer": "adamw",
+    "backbone_lr": 0.00001,
+    "head_lr": 0.0003,
+    "part_lr": 0.0003,
+    "weight_decay": 0.0005,
+    "warmup_epochs": 5,
+    "id_weight": 1.0,
+    "triplet_weight": 1.0,
+    "triplet_margin": 0.3,
+    "grad_clip": 5.0,
+    "amp": true,
+    "cpu_threads": 4,
+    "cpu_mkldnn": false
+  },
+  "eval": {"chunk_size": 128, "max_rank": 50, "tasks": []}
+}

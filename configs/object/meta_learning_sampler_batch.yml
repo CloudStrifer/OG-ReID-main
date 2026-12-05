@@ -1,0 +1,93 @@
+MODEL:
+  PRETRAIN_CHOICE: 'imagenet'
+  PRETRAIN_PATH: ''
+  METRIC_LOSS_TYPE: 'triplet'
+  IF_LABELSMOOTH: 'off'
+  IF_WITH_CENTER: 'no'
+  NAME: 'transformer'
+  DEVICE_ID: ('7')
+  TRANSFORMER_TYPE: 'vit_base_patch16_224_TransReID'
+  STRIDE_SIZE: [16, 16]
+  NO_MARGIN: True # False
+
+CHANGE:
+  WEIGHT:
+    DOMAIN_AUGMENTATION_TEMPERATURE: 2.0
+    DOMAIN_AUGMENTATION_ID_LOSS_WEIGHT: 1.0
+    DOMAIN_AUGMENTATION_DOM_ID_LOSS_WEIGHT: 1.0
+    DOMAIN_AUGMENTATION_TRIPLET_LOSS_WEIGHT: 1.0
+    DOMAIN_AUGMENTATION_ALIGN_LOSS_WEIGHT: 5.0
+    DOMAIN_AUGMENTATION_PERTURBATION_LOSS_WEIGHT: 1.0
+
+  LOSS:
+    DOMAIN_AUGMENTATION_LOSS_TYPE: "KLDivLoss_MSELoss"
+    SPLIT_TRIPLET_LOSS: False
+    USE_SPECIES_CE: True     
+
+  METHODS:
+    META_LEARNING: True
+    META_LEARNING_SAMPLER:  True
+    META_LEARNING_SAMPLER_TYPE:  'batch'
+    META_LEARNING_NUM_TEST: 2
+    META_LEARNING_LR: 0.001
+    META_LEARNING_TRAIN_LR: 0.001
+    META_LEARNING_MAX_EPOCHS: 100
+    META_LEARNING_TRAIN_EPOCHS: 60
+
+    ENABLE_SPECIES_HEAD: True  
+    PER_SPECIES_BN: True         
+    SHARED_BN: False              
+
+
+
+OUTPUT_DIR: 'logs/'
+
+RESUME : None
+
+INPUT:
+  SIZE_TRAIN: [256, 256]
+  SIZE_TEST: [256, 256]
+  PROB: 0.5 # random horizontal flip
+  RE_PROB: 0.0 # random erasing
+  PADDING: 10
+  PIXEL_MEAN: [0.5, 0.5, 0.5]
+  PIXEL_STD: [0.5, 0.5, 0.5]
+
+
+DATASETS:
+  NAMES: ('combine')
+  COMBINE_PID: True
+  TRAIN_COMBINE_NAMES:  [ 'panda', 'market1501', 'veri', 'tiger','vessel']
+  TRAIN_ROOTS:  []
+  TEST_COMBINE_NAMES:  ['uavveid','gzgc','allwildlife','petface','msmt17','cute', 'leopard', 'elephant'] 
+  TEST_ROOTS:  [] 
+
+DATALOADER:
+  SAMPLER: 'softmax_triplet'
+  NUM_INSTANCE: 4
+  NUM_WORKERS: 8
+
+SOLVER:
+  OPTIMIZER_NAME: 'SGD'
+  MAX_EPOCHS: 60
+  BASE_LR: 0.001
+  IMS_PER_BATCH: 64
+  WARMUP_METHOD: 'linear'
+  LARGE_FC_LR: False
+  CHECKPOINT_PERIOD: 60
+  LOG_PERIOD: 50
+  EVAL_PERIOD: 10
+  WEIGHT_DECAY:  1e-4
+  WEIGHT_DECAY_BIAS: 1e-4
+  BIAS_LR_FACTOR: 2
+  MARGIN: 0.3
+
+
+TEST:
+  EVAL: True
+  IMS_PER_BATCH: 64
+  RE_RANKING: False
+  WEIGHT:  'logs/transformer_meta_60.pth'
+  NECK_FEAT: 'before'
+  FEAT_NORM: 'yes'
+
