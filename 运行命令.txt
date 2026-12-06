@@ -16,3 +16,47 @@ CUDA_VISIBLE_DEVICES=0 python -u train_baseline.py --config configs/ablations/fu
 
 
 
+现在存在个问题，由于按正常训练，其他数据集性能都还凑合，但是RGBNT201的性能很差，mAP只有20%多，我通过
+deepseek修改后，目前基本能达到40%左右，那么针对这个情况，是这样处理的，就是先正常训练25轮(或者30轮)，
+然后其他数据集取最终的训练模型参数，而RGBNT201取前6个阶段训练的参数并组成SWA(类似平均的意思)，这样能达到
+40%多，具体设计是在\docs\RGBNT201_30轮主实验与早期SWA方案.md中，似乎是加了什么center的东西，反正其他的还是按
+原来的方式进行训练就行，而RGBNT201就按现在的方式处理即可。
+那么，目前训练的命令就是这样的: 
+
+
+
+cd /home/haichao/ouyang/OG-ReID
+
+# ① 30 轮主实验（其他 8 个数据集的最终模型）
+CUDA_VISIBLE_DEVICES=1 python train_baseline.py \
+  --config configs/ablations/rgbnt201_cross_camera_k2.json \
+  --manifests manifests/source9 --data-root data \
+  --pretrained pretrain_model/ViT-B-16.pt --device cuda \
+  --epochs 30 --save-epoch-checkpoints --save-epoch-every 2 \
+  --evaluate --output logs/source9_k2_30ep
+
+# ② 验收：早期轮次能否复现（必须和 §4.2 的 4 行完全一致）
+CUDA_VISIBLE_DEVICES=1 python diagnose_rgbnt201_camera_centering.py \
+  --checkpoint logs/source9_k2_30ep/checkpoint_epoch_0004.pth \
+  --manifests manifests/source9 --data-root data --device cuda \
+  --tasks rgbnt201/RGB_to_RGB rgbnt201/TIR_to_TIR --modes raw center \
+  --output logs/verify_ep4_30ep.json
+
+# ③ 生成 RGB-NT201 的 SWA 模型
+python make_swa_checkpoint.py \
+  --checkpoints logs/source9_k2_30ep/checkpoint_epoch_0002.pth \
+                logs/source9_k2_30ep/checkpoint_epoch_0004.pth \
+                logs/source9_k2_30ep/checkpoint_epoch_0006.pth \
+  --output logs/final_models/rgbnt201_swa_ep2_6.pth
+
+# ④ 评测 SWA（9 个任务，raw + center）
+CUDA_VISIBLE_DEVICES=1 python diagnose_rgbnt201_camera_centering.py \
+  --checkpoint logs/final_models/rgbnt201_swa_ep2_6.pth \
+  --manifests manifests/source9 --data-root data --device cuda \
+  --modes raw center \
+  --tasks rgbnt201/RGB_to_RGB rgbnt201/NIR_to_NIR rgbnt201/TIR_to_TIR \
+          rgbnt201/NIR_to_RGB rgbnt201/NIR_to_TIR rgbnt201/RGB_to_NIR \
+          rgbnt201/RGB_to_TIR rgbnt201/TIR_to_NIR rgbnt201/TIR_to_RGB \
+  --output logs/center_swa_ep2_6_all9.json
+
+

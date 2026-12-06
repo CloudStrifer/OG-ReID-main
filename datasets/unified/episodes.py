@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections import defaultdict
 from collections.abc import Iterator, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import copy
 import hashlib
 import math
@@ -43,6 +43,8 @@ class _Candidate:
     inner: dict[str, list[int]]
     heldout: dict[str, list[int]]
     shared: tuple[str, ...] = ()
+    # Optional per-identity draw weights; empty means a uniform sample.
+    weights: dict[str, float] = field(default_factory=dict)
 
     def description(self):
         return {
@@ -50,6 +52,7 @@ class _Candidate:
             "context": copy.deepcopy(self.context),
             "inner_identities": len(self.inner), "heldout_identities": len(self.heldout),
             "shared_identities": len(self.shared),
+            "weighted_identities": len(self.weights),
         }
 
 
@@ -81,9 +84,14 @@ class FactorHeldOutEpisodeSampler:
         batches_per_epoch: int | None = None,
         factors: Sequence[str] = _FACTORS,
         rgbnt201_cross_camera: bool = False,
+        rgbnt201_multi_camera_weight: float = 1.0,
     ) -> None:
         self.records = list(records)
         self.rgbnt201_cross_camera = rgbnt201_cross_camera
+        weight = float(rgbnt201_multi_camera_weight)
+        if not math.isfinite(weight) or weight < 1:
+            raise ValueError("rgbnt201_multi_camera_weight must be finite and >= 1")
+        self.rgbnt201_multi_camera_weight = weight
         self.batch_size = _positive_integer(batch_size, "batch_size")
         self.num_instances = _positive_integer(num_instances, "num_instances")
         if self.num_instances < 2:
@@ -114,6 +122,21 @@ class FactorHeldOutEpisodeSampler:
             source_categories[(row.dataset, row.category)].append(index)
         self._candidates: dict[str, list[_Candidate]] = {factor: [] for factor in self.factors}
         rejected = []
+        # Only multi-camera RGBNT201 identities can supply a cross-view positive
+        # pair; single-camera identities can only teach same-camera near-duplicate
+        # matching, which the evaluation deletes. Weighting the former makes the
+        # tested skill a larger share of each episode without dropping any identity.
+        self._identity_weights: dict[str, float] = {}
+        if rgbnt201_cross_camera and weight > 1:
+            identity_cameras: dict[str, set] = defaultdict(set)
+            for index in train_indices:
+                record = self.records[index]
+                if record.dataset == "rgbnt201":
+                    identity_cameras[record.identity_key].add(record.camera_id)
+            self._identity_weights = {
+                identity: (weight if len(values) >= 2 else 1.0)
+                for identity, values in identity_cameras.items()}
+            self._multi_camera_identities = sum(1 for values in identity_cameras.values() if len(values) >= 2)
 
         def add(factor, value, context, inner_indices, heldout_indices, shared_required=False):
             inner = self._eligible(inner_indices)
@@ -125,7 +148,10 @@ class FactorHeldOutEpisodeSampler:
                 if shared_required:
                     inner = {identity: inner[identity] for identity in shared}
                     heldout = {identity: heldout[identity] for identity in shared}
-                self._candidates[factor].append(_Candidate(factor, str(value), context, inner, heldout, shared))
+                weights = {identity: self._identity_weights[identity]
+                           for identity in set(inner) | set(heldout) if identity in self._identity_weights}
+                self._candidates[factor].append(
+                    _Candidate(factor, str(value), context, inner, heldout, shared, weights))
             else:
                 rejected.append({"factor": factor, "heldout_value": str(value), "context": context,
                                  "reason": f"Need {self.identities_per_side} eligible identities per side, with >=2 real observations each",
@@ -180,7 +206,10 @@ class FactorHeldOutEpisodeSampler:
                     cameras[record.identity_key].add(record.camera_id)
             limited = sorted(identity for identity, values in cameras.items()
                              if len(values) < self.num_instances)
+            multi = sum(1 for values in cameras.values() if len(values) >= 2)
             self.summary["rgbnt201_identities"] = len(cameras)
+            self.summary["rgbnt201_multi_camera_identities"] = multi
+            self.summary["rgbnt201_multi_camera_weight"] = weight
             self.summary["rgbnt201_camera_limited_identities"] = len(limited)
             self.summary["rgbnt201_camera_limited_examples"] = limited[:5]
         if not self.available_candidates:
@@ -251,6 +280,22 @@ class FactorHeldOutEpisodeSampler:
             used_modalities.add(self.records[index].modality)
         return selected
 
+    @staticmethod
+    def _draw_identities(population: list[str], count: int, weights: dict[str, float],
+                         rng: random.Random) -> list[str]:
+        """Sample ``count`` distinct identities, honouring per-identity weights.
+
+        Efraimidis-Spirakis keys (``u ** (1/w)``, keep the largest) give an exact
+        weighted draw without replacement. Without weights this is a plain
+        ``rng.sample``, so unweighted candidates are unchanged.
+        """
+        if not weights:
+            return rng.sample(population, count)
+        keyed = [(rng.random() ** (1.0 / max(weights.get(identity, 1.0), 1e-9)), identity)
+                 for identity in population]
+        keyed.sort(key=lambda item: item[0], reverse=True)
+        return [identity for _, identity in keyed[:count]]
+
     def sample_episode(self, step: int) -> dict[str, Any]:
         if not isinstance(step, int) or isinstance(step, bool) or not 0 <= step < len(self):
             raise ValueError("step must be an integer in this epoch's episode range")
@@ -260,10 +305,13 @@ class FactorHeldOutEpisodeSampler:
         rng = self._rng(f"episode:{step}")
         candidate = rng.choice(self._candidates[factor])
         if candidate.shared:
-            inner_identities = heldout_identities = rng.sample(list(candidate.shared), self.identities_per_side)
+            inner_identities = heldout_identities = self._draw_identities(
+                list(candidate.shared), self.identities_per_side, candidate.weights, rng)
         else:
-            inner_identities = rng.sample(sorted(candidate.inner), self.identities_per_side)
-            heldout_identities = rng.sample(sorted(candidate.heldout), self.identities_per_side)
+            inner_identities = self._draw_identities(
+                sorted(candidate.inner), self.identities_per_side, candidate.weights, rng)
+            heldout_identities = self._draw_identities(
+                sorted(candidate.heldout), self.identities_per_side, candidate.weights, rng)
 
         def side(pool, identities):
             groups = [self._identity_rows(pool[identity], rng) for identity in identities]

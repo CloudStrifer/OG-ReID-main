@@ -330,6 +330,10 @@ def configure_fmeg(config, args, *, resuming=False):
         raise ValueError("FMEG enabled/inner_loop must be boolean")
     if not isinstance(options.get("rgbnt201_cross_camera", False), bool):
         raise ValueError("rgbnt201_cross_camera must be boolean")
+    weight = float(options.get("rgbnt201_multi_camera_weight", 1.0))
+    if not math.isfinite(weight) or weight < 1:
+        raise ValueError("rgbnt201_multi_camera_weight must be finite and >= 1")
+    options["rgbnt201_multi_camera_weight"] = weight
     if options.get("rgbnt201_cross_camera") and not options["enabled"]:
         raise ValueError("RGBNT201 cross-camera episode sampling requires FMEG")
     if options["enabled"]:
@@ -360,10 +364,11 @@ def configure_fmeg(config, args, *, resuming=False):
 def make_episode_loader(dataset, config, max_steps=None, *, rank=0, world_size=1):
     from datasets.unified.episodes import EpisodeLoader, FactorHeldOutEpisodeSampler
     prefer_camera = config["fmeg"].get("rgbnt201_cross_camera", False)
+    multi_camera_weight = float(config["fmeg"].get("rgbnt201_multi_camera_weight", 1.0))
     sampler = FactorHeldOutEpisodeSampler(dataset.records,
         batch_size=config["train"]["batch_size"], num_instances=config["train"]["num_instances"],
         seed=config["seed"], batches_per_epoch=max_steps, factors=config["fmeg"]["factors"],
-        rgbnt201_cross_camera=prefer_camera)
+        rgbnt201_cross_camera=prefer_camera, rgbnt201_multi_camera_weight=multi_camera_weight)
     digest = hashlib.sha256()
     for record in dataset.records:
         digest.update((json.dumps([record.dataset, record.category, record.raw_pid, record.modality,
@@ -371,6 +376,9 @@ def make_episode_loader(dataset, config, max_steps=None, *, rank=0, world_size=1
             ensure_ascii=False, separators=(",", ":")) + "\n").encode("utf-8"))
         if prefer_camera and record.dataset == "rgbnt201":
             digest.update(json.dumps(record.camera_id).encode("utf-8") + b"\n")
+    if prefer_camera:
+        digest.update(b"rgbnt201_cross_camera_v1\n")
+        digest.update(json.dumps(multi_camera_weight).encode("utf-8") + b"\n")
     if prefer_camera:
         digest.update(b"rgbnt201_cross_camera_v1\n")
     digest.update(json.dumps(dict(seed=config["seed"], batch_size=config["train"]["batch_size"],
